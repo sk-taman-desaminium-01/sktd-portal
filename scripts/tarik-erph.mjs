@@ -36,6 +36,9 @@ try {
     cpSync(join(src, "portal/src/lib/erph"), SASARAN[1], { recursive: true });
     cpSync(join(src, "statik"), SASARAN[2], { recursive: true });
     cpSync(join(src, "web/shim.js"), join(SASARAN[2], "shim.js"));
+    // pdf.js (pakej unpdf portal, tanpa worker) untuk Import jadual PDF — dimuat hanya bila guru memilih PDF.
+    const pdfjs = join(akar, "node_modules/unpdf/dist/pdfjs.mjs");
+    if (existsSync(pdfjs)) cpSync(pdfjs, join(SASARAN[2], "pustaka/pdfjs.mjs"));
     console.log(`[tarik-erph] eRPH SKTD disalin dari ${src.includes("erph-sktd") && !src.startsWith(tmpdir()) ? src : "GitHub"}.`);
   }
 } catch (e) {
