@@ -10,8 +10,11 @@ export default function manifest(): MetadataRoute.Manifest {
     // Tanpa `id`, menukar start_url kemudian dianggap app BERBEZA dan
     // pengguna mendapat ikon kedua di skrin utama.
     id: `${AWALAN}/`,
-    start_url: `${AWALAN}/`,
-    scope: `${AWALAN}/`,
+    // TANPA "/" di hujung: Next mengalihkan `/portal/` → `/portal` (308). Dengan
+    // scope `/portal/`, halaman `/portal` jatuh LUAR skop dan app yang dipasang
+    // dibuka sebagai tetingkap pop-up pelayar (aduan pemilik 16 Dis 2026).
+    start_url: AWALAN,
+    scope: AWALAN,
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     categories: ["education", "productivity"],
