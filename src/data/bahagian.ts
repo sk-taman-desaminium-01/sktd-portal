@@ -266,7 +266,7 @@ export const KAD_TAMBAHAN: KadBaharu[] = [
     // erph-sktd, ditarik semasa build (scripts/tarik-erph.mjs). Pentadbir
     // menyemak di /erph/semakan.
     id: "erph", bahagian: "pentadbiran",
-    nama: "eRPH SKTD", ikon: "RPH", warna: "#123561",
+    nama: "eRPH", ikon: "RPH", warna: "#123561",
     fungsi: "RPH harian format KPM: isi Impak, hantar ke Classroom & pengesah.",
     domain: "sktd.edu.my/portal/erph", pautan: "/erph", status: "sedia",
     akses: "Semua guru · Semakan untuk pentadbir",
