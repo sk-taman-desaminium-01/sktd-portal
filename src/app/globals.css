@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* eRPH SKTD (src/app/erph) di-gitignore kerana ditarik dari repo persendirian
+   semasa build; Tailwind v4 melangkau fail gitignore, jadi daftarkan terang-terang. */
+@source "./erph";
 
 /* Token warna sama dengan laman awam (diambil dari mockup yang dibekukan). */
 @theme {
