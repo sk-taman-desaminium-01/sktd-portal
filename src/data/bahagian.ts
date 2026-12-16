@@ -265,7 +265,7 @@ export const KAD_TAMBAHAN: KadBaharu[] = [
     // eRPH SKTD (keputusan pemilik 16 Dis 2026): app dari repo persendirian
     // erph-sktd, ditarik semasa build (scripts/tarik-erph.mjs). Pentadbir
     // menyemak di /erph/semakan.
-    id: "erph", bahagian: "kurikulum",
+    id: "erph", bahagian: "pentadbiran",
     nama: "eRPH SKTD", ikon: "RPH", warna: "#123561",
     fungsi: "RPH harian format KPM: isi Impak, hantar ke Classroom & pengesah.",
     domain: "sktd.edu.my/portal/erph", pautan: "/erph", status: "sedia",
@@ -400,6 +400,20 @@ export function kadIkutBahagian(
 ): { bahagian: Bahagian; kad: KadPortal[] }[] {
   const semua = kadAsal().filter((k) => !k.perlu || boleh(peranan, k.perlu));
   return BAHAGIAN
-    .map((b) => ({ bahagian: b, kad: semua.filter((k) => k.bahagian === b.kod) }))
+    .map((b) => ({ bahagian: b, kad: susunTetap(semua.filter((k) => k.bahagian === b.kod)) }))
     .filter((x) => x.kad.length > 0);
+}
+
+/**
+ * Kedudukan tetap dalam bahagian (keputusan pemilik 16 Dis 2026): eRPH paling
+ * atas, FinDelima kad ke-3. Dikira SELEPAS penapisan kuasa supaya kedudukan
+ * itu sama bagi guru dan admin (urusweb tersembunyi daripada guru).
+ */
+const KEDUDUKAN_TETAP: [id: string, indeks: number][] = [["erph", 0], ["findelima", 2]];
+
+function susunTetap(kad: KadPortal[]): KadPortal[] {
+  const pin = KEDUDUKAN_TETAP.filter(([id]) => kad.some((k) => k.id === id));
+  const hasil = kad.filter((k) => !pin.some(([id]) => id === k.id));
+  for (const [id, indeks] of pin) hasil.splice(Math.min(indeks, hasil.length), 0, kad.find((k) => k.id === id)!);
+  return hasil;
 }

@@ -7,6 +7,7 @@ import { klienTulis } from "./supabase-pelayan";
 import { PERANAN, perananBolehDiberi, sembunyiBaris, type Peranan } from "./peranan";
 import { hantar, emelIkutPeranan } from "./notifikasi";
 import { sahUuid } from "./sah";
+import { JAWATAN_PENTADBIR, KOD_JAWATAN } from "@/data/jawatan-pentadbir";
 
 export interface BarisAkses {
   id: string;
@@ -14,14 +15,23 @@ export interface BarisAkses {
   email: string | null;
   peranan: Peranan;
   dibenarkan: boolean;
+  /** Jawatan pentadbir (GURU BESAR, PK1 …). null bila belum ditetapkan atau SQL belum dijalankan. */
+  jawatan_pentadbir?: string | null;
 }
+
+/** SQL `20261216_jawatan_pentadbir.sql` belum dijalankan? */
+const tiadaKolumJawatan = (e: unknown) => /jawatan_pentadbir/.test(String(e instanceof Error ? e.message : e));
 
 export async function senaraiAkses(): Promise<BarisAkses[]> {
   const saya = await pastikanBoleh("urus_akses");
   const db = klienTulis();
-  const semua = (await db.minta(
-    "pbd_guru?select=id,nama,email,peranan,dibenarkan&order=dibenarkan.desc,peranan.asc,nama.asc",
-  )) as BarisAkses[];
+  const susun = "order=dibenarkan.desc,peranan.asc,nama.asc";
+  const semua = (await db
+    .minta(`pbd_guru?select=id,nama,email,peranan,dibenarkan,jawatan_pentadbir&${susun}`)
+    .catch((e) => {
+      if (!tiadaKolumJawatan(e)) throw e;
+      return db.minta(`pbd_guru?select=id,nama,email,peranan,dibenarkan&${susun}`);
+    })) as BarisAkses[];
 
   // Keahlian jawatankuasa admin dirahsiakan daripada bukan-mutlak.
   // Ditapis di PELAYAN, bukan dengan CSS — baris yang ditapis di pelayar
@@ -136,6 +146,11 @@ export async function tukarPeranan(id: string, peranan: Peranan): Promise<Hasil>
       method: "PATCH",
       body: JSON.stringify({ peranan }),
     });
+    // Jawatan pentadbir hanya bermakna bagi peranan pentadbir.
+    if (peranan !== "pentadbir") {
+      await db.minta(`pbd_guru?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ jawatan_pentadbir: null }) })
+        .catch((e) => { if (!tiadaKolumJawatan(e)) throw e; });
+    }
   } catch (e) {
     return { ok: false, mesej: e instanceof Error ? e.message : "Gagal menukar peranan." };
   }
@@ -260,4 +275,36 @@ export async function tarikAkses(id: string, dibenarkan: boolean): Promise<Hasil
   } catch (e) {
     return { ok: false, mesej: e instanceof Error ? e.message : "Gagal mengemas kini akses." };
   }
+}
+
+/**
+ * Tetapkan jawatan seorang pentadbir (keputusan pemilik 16 Dis 2026). eRPH
+ * SKTD membacanya untuk mengisi Nama pengesah. Satu jawatan dipegang seorang
+ * sahaja: pemegang lain mesti dikosongkan dahulu (tiada pertukaran senyap).
+ */
+export async function tetapJawatanPentadbir(id: string, jawatan: string | null): Promise<Hasil> {
+  sahUuid(id);
+  await pastikanBoleh("urus_akses");
+  if (jawatan !== null && !KOD_JAWATAN.includes(jawatan)) return { ok: false, mesej: "Jawatan tidak sah." };
+  try {
+    const db = klienTulis();
+    const [sasaran] = (await db.minta(`pbd_guru?select=peranan&id=eq.${id}&limit=1`)) as { peranan: Peranan }[];
+    if (sasaran?.peranan !== "pentadbir") return { ok: false, mesej: "Jawatan hanya untuk peranan Pentadbir." };
+    if (jawatan) {
+      const pemegang = (await db.minta(
+        `pbd_guru?select=id,nama&jawatan_pentadbir=eq.${encodeURIComponent(jawatan)}&id=neq.${id}&limit=1`,
+      )) as { id: string; nama: string }[];
+      if (pemegang[0]) {
+        const nama = JAWATAN_PENTADBIR.find((j) => j.kod === jawatan)?.nama ?? jawatan;
+        return { ok: false, mesej: `${nama} sudah dipegang oleh ${pemegang[0].nama}. Kosongkan jawatan itu dahulu.` };
+      }
+    }
+    await db.minta(`pbd_guru?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ jawatan_pentadbir: jawatan }) });
+  } catch (e) {
+    if (tiadaKolumJawatan(e)) return { ok: false, mesej: "Jalankan supabase/migrations/20261216_jawatan_pentadbir.sql di Supabase dahulu." };
+    return { ok: false, mesej: e instanceof Error ? e.message : "Gagal menyimpan jawatan." };
+  }
+  const senarai = await senaraiSelepasUbah();
+  revalidatePath("/admin/akses");
+  return { ok: true, mesej: "Jawatan disimpan.", senarai };
 }

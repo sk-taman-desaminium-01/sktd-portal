@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import {
-  tambahAkses, tukarPeranan, tarikAkses, tolakAkses, senaraiAkses,
+  tambahAkses, tukarPeranan, tetapJawatanPentadbir, tarikAkses, tolakAkses, senaraiAkses,
   type BarisAkses, type Hasil,
 } from "@/lib/akses-urus";
 import { NAMA_PERANAN, type Peranan } from "@/lib/peranan";
+import { JAWATAN_PENTADBIR } from "@/data/jawatan-pentadbir";
 import Carian, { padan } from "@/components/Carian";
 
 /**
@@ -194,6 +195,21 @@ export default function PanelAkses({ baris, peranan: perananPilihan, padanan }: 
                     <option key={p} value={p}>{NAMA_PERANAN[p]}</option>
                   ))}
                 </select>
+                {b.peranan === "pentadbir" && (
+                  <select
+                    key={`${b.id}-${b.jawatan_pentadbir ?? ""}`}
+                    aria-label={`Jawatan ${b.nama}`}
+                    defaultValue={b.jawatan_pentadbir ?? ""}
+                    disabled={sibukId === b.id}
+                    onChange={(e) => jalan(b.id, () => tetapJawatanPentadbir(b.id, e.target.value || null))}
+                    className="rounded-lg border border-garis px-2.5 py-2 text-sm"
+                  >
+                    <option value="">Jawatan…</option>
+                    {JAWATAN_PENTADBIR.map((j) => (
+                      <option key={j.kod} value={j.kod}>{j.nama}</option>
+                    ))}
+                  </select>
+                )}
                 <button
                   disabled={sibukId === b.id}
                   onClick={() => jalan(b.id, () => tarikAkses(b.id, false))}
