@@ -22,6 +22,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   basePath: "/portal",
 
+  // eRPH SKTD: fail app + DSKP (erph-statik/, ditarik dari repo persendirian
+  // semasa build) dibaca dengan fs oleh laluan /erph — mesti ikut dalam fungsi.
+  outputFileTracingIncludes: {
+    "/erph/**": ["./erph-statik/**/*"],
+  },
+
   experimental: {
     serverActions: {
       /**

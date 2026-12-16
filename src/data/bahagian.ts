@@ -262,6 +262,17 @@ export const KAD_TAMBAHAN: KadBaharu[] = [
     catatan: "Penandaan Standard Prestasi kekal di eRPM setiap panitia.",
   },
   {
+    // eRPH SKTD (keputusan pemilik 16 Dis 2026): app dari repo persendirian
+    // erph-sktd, ditarik semasa build (scripts/tarik-erph.mjs). Pentadbir
+    // menyemak di /erph/semakan.
+    id: "erph", bahagian: "kurikulum",
+    nama: "eRPH SKTD", ikon: "RPH", warna: "#123561",
+    fungsi: "RPH harian format KPM: isi Impak, hantar ke Classroom & pengesah.",
+    domain: "sktd.edu.my/portal/erph", pautan: "/erph", status: "sedia",
+    akses: "Semua guru · Semakan untuk pentadbir",
+  },
+
+  {
     id: "jadual", bahagian: "kurikulum",
     nama: "Jadual Waktu", ikon: "JDL", warna: "#1b4a80",
     fungsi: "Jadual waktu setiap kelas — ibu bapa melihatnya di laman sekolah.",

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/tarik-erph.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "sahih:jadual": "python3 scripts/sahih-jadual.py",

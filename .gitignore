@@ -47,3 +47,8 @@ next-env.d.ts
 # Sandaran penuh DB + Storage (scripts/sandaran-penuh.mjs) — mengandungi
 # No. KP, tandatangan dan rekod disiplin. TIDAK PERNAH masuk git.
 /sandaran/
+
+# eRPH SKTD — ditarik dari repo persendirian erph-sktd semasa build (scripts/tarik-erph.mjs). JANGAN commit.
+/src/app/erph/
+/src/lib/erph/
+/erph-statik/
