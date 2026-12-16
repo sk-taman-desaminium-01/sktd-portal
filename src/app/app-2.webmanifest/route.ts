@@ -1,8 +1,18 @@
 import type { MetadataRoute } from "next";
 import { AWALAN, aset } from "@/lib/laluan";
 
-/** Portal boleh dipasang ke telefon guru — ikon sama dengan laman sekolah. */
-export default function manifest(): MetadataRoute.Manifest {
+/**
+ * Manifest app portal — Portal boleh dipasang ke telefon & desktop guru.
+ *
+ * ALAMAT BERVERSI (`app-N.webmanifest`), BUKAN `manifest.webmanifest`:
+ * Worker sktd.edu.my (sktd-web/worker) menyimpan fail manifest SEHARI di tepi
+ * Cloudflare dan dalam pelayar. Pembetulan manifest di alamat yang sama tidak
+ * sampai kepada guru sehingga cache tamat (16 Dis 2026: app desktop terus
+ * dibuka sebagai pop-up kerana manifest lama). Setiap kali kandungan di bawah
+ * diubah, NAIKKAN nombor folder ini DAN `MANIFEST` dalam app/layout.tsx.
+ * `id` kekal supaya app yang sudah dipasang dikemas kini, bukan digandakan.
+ */
+function manifest(): MetadataRoute.Manifest {
   return {
     name: "Portal Kakitangan SKTD",
     short_name: "Portal SKTD",
@@ -39,4 +49,12 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: aset("/ikon-maskable-512.png"), sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
+}
+
+export const dynamic = "force-static";
+
+export function GET() {
+  return new Response(JSON.stringify(manifest()), {
+    headers: { "Content-Type": "application/manifest+json; charset=utf-8" },
+  });
 }

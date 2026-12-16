@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   icons: { apple: [{ url: "/portal/apple-touch-icon.png", sizes: "180x180" }] },
   appleWebApp: { capable: true, title: "Portal SKTD", statusBarStyle: "black-translucent" },
+  // Berversi: lihat app/app-2.webmanifest/route.ts (cache sehari di Worker).
+  manifest: aset("/app-2.webmanifest"),
 };
 
 /**
