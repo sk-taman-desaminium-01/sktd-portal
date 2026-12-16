@@ -36,6 +36,11 @@ const LALUAN_AWAM = createRouteMatcher([
   // walaupun kuki sesi guru sah. Disahkan pada domain hidup 1 Okt 2026:
   // header `x-clerk-auth-reason: protect-rewrite` pada respons 404 itu.
   "/api/kehadiran",
+  // Sama seperti di atas: API eRPH dipanggil fetch() dari iframe app. Setiap
+  // route.ts menyemak sesi sendiri (penggunaErph → 401 JSON), dan shim app
+  // memperbaharui sesi lalu cuba semula. Tanpa ini, sesi yang tamat semasa
+  // dialog cetak memberi 404 kosong pada butang Hantar ke Classroom.
+  "/erph/api/(.*)",
 ]);
 
 function borangAwam(path: string): boolean {
