@@ -867,3 +867,10 @@ SQL: `supabase/migrations/20261023_keberhasilan.sql` — **sudah dijalankan 23 O
   dalam `data.pindaan`.
 - Padanan nama ibu bapa (`namaHampir`): MyKid penentu, ejaan dimaafkan —
   dipakai di akuan aktiviti DAN Kebenaran Gambar.
+
+## Perlindungan No. KP (keputusan pemilik, 18 Dis 2026)
+- No. KP penuh: admin, pentadbir, guru kelas (kelas sendiri), pemilik nombor, Guru RMT (murid RMT) dan
+  pengurus yang MEMBINA borang aktiviti (murid dalam borang itu). Orang lain: empat digit akhir.
+- Topeng di pelayan (`topeng-kp.ts`, `kp-akses.ts`, `nampakDalamAktiviti`). Carian murid kekal bertopeng
+  untuk semua pengurus. Modul baharu yang memulangkan No. KP mesti ikut. Ujian: `npm run uji:topeng-kp`.
+- Butiran: `docs/perlindungan-no-kp/README.md`.
