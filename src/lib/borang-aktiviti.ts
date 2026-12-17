@@ -12,6 +12,8 @@ import { hariIniMY } from "./bilik";
 import { semakAkuan, namaHampir, type AktivitiBorang, type AkuanAktiviti, type JawapanAktiviti } from "@/data/borang-aktiviti";
 import { hantar } from "./notifikasi";
 import { padatkanTandatangan } from "./padat-tandatangan";
+import { muridNampakKp } from "./kp-akses";
+import { bertopeng, topengKp } from "./topeng-kp";
 const uuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s);
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -95,6 +97,13 @@ export async function modulAktivitiSedia() {
    return false;
  }
 }
+/** Topeng SEMUA No. KP dalam satu akuan: murid, penjaga, dan jejak pindaan. */
+function topengAkuan(d: AkuanAktiviti): AkuanAktiviti {
+ return {
+  ...d, muridKp: topengKp(d.muridKp), penjagaKp: topengKp(d.penjagaKp),
+  pindaan: d.pindaan?.map((p) => ({ ...p, dari: { ...p.dari, muridKp: topengKp(p.dari.muridKp) } })),
+ };
+}
 async function akses() {
  const saya = await pengguna(); if (!saya?.peranan) throw new Error("Tiada kebenaran.");
  return { saya, admin: boleh(saya.peranan,"urus_guru_kelas") };
@@ -141,7 +150,11 @@ export async function ciptaAktiviti(input: Omit<AktivitiBorang,"id"|"pengurus_em
 }
 export async function pesertaAktiviti(id: string) {
  await urus(id);
- return bacaSemua<{murid_id:string;nama:string;no_kp:string;kelas:string}>(`borang_peserta?select=murid_id,nama,no_kp,kelas&aktiviti_id=eq.${id}&order=nama.asc,murid_id.asc`);
+ const [nampak, peserta] = await Promise.all([
+  muridNampakKp(),
+  bacaSemua<{murid_id:string;nama:string;no_kp:string;kelas:string}>(`borang_peserta?select=murid_id,nama,no_kp,kelas&aktiviti_id=eq.${id}&order=nama.asc,murid_id.asc`),
+ ]);
+ return peserta.map((p) => !nampak || nampak.has(p.murid_id) ? p : { ...p, no_kp: topengKp(p.no_kp) });
 }
 const KP_DALAM = /\d{6}\s*-?\s*\d{2}\s*-?\s*\d{4}/;
 const KEPALA = /^(bil\.?|no\.?|nama|kp|ic|kad pengenalan|jantina|kelas)\b/i;
@@ -221,7 +234,12 @@ export async function tambahPesertaAktiviti(id: string, teks: string, simpan=fal
  } catch(e) {return {ok:false,mesej:e instanceof Error?e.message:"Gagal membaca peserta."};}
 }
 export async function jawapanAktiviti(id:string):Promise<JawapanAktiviti[]> {
- await urus(id); return bacaSemua<JawapanAktiviti>(`borang_jawapan?select=id,aktiviti_id,murid_id,data,dicipta&aktiviti_id=eq.${id}&order=dicipta.asc,id.asc`);
+ await urus(id);
+ const [nampak, jawapan] = await Promise.all([
+  muridNampakKp(),
+  bacaSemua<JawapanAktiviti>(`borang_jawapan?select=id,aktiviti_id,murid_id,data,dicipta&aktiviti_id=eq.${id}&order=dicipta.asc,id.asc`),
+ ]);
+ return jawapan.map((j) => !nampak || (j.murid_id && nampak.has(j.murid_id)) ? j : { ...j, data: topengAkuan(j.data) });
 }
 /**
  * Tindakan yang MEMBUANG data (padam aktiviti → semua peserta & akuan ibu
@@ -351,7 +369,11 @@ export async function cariMuridAktiviti(id: string, q: string): Promise<{ ok: bo
   const t = q.trim().replace(/[%*,()"\\]/g, " ").replace(/\s+/g, " ");
   if (t.length < 2) return { ok: true, mesej: "", murid: [] };
   const sesi = await tahunSesiAktif();
-  const kp = /^\d{4,12}$/.test(t.replace(/[- ]/g, ""));
+  const nampak = await muridNampakKp();
+  const digit = t.replace(/[- ]/g, "");
+  const kp = /^\d{4,12}$/.test(digit);
+  // Carian separa membolehkan nombor diteka digit demi digit.
+  if (kp && nampak && digit.length < 12) return { ok: false, mesej: "Taip No. MyKid penuh (12 digit), atau cari ikut nama/kelas.", murid: [] };
   const kelas = /^([1-6])\s*([A-Za-z][A-Za-z ]*)?$/.exec(t);
   const tapis = kp
     ? `&pbd_murid.no_kp=like.${encodeURIComponent(t.replace(/[- ]/g, ""))}*`
@@ -363,7 +385,8 @@ export async function cariMuridAktiviti(id: string, q: string): Promise<{ ok: bo
    `&status=in.(aktif,pindah_masuk,ulang)${tapis}&order=tahun.asc,kelas.asc&limit=${kelas ? 60 : 20}`,
   ) as { murid_id: string; tahun: number; kelas: string; pbd_murid: { nama: string; no_kp: string | null } }[];
   return { ok: true, mesej: "", murid: rows.map((r) => ({
-   murid_id: r.murid_id, nama: r.pbd_murid.nama, no_kp: r.pbd_murid.no_kp ?? "",
+   murid_id: r.murid_id, nama: r.pbd_murid.nama,
+   no_kp: !nampak || nampak.has(r.murid_id) ? r.pbd_murid.no_kp ?? "" : topengKp(r.pbd_murid.no_kp) ?? "",
    kelas: r.tahun ? `${r.tahun} ${r.kelas}` : r.kelas,
   })) };
  } catch (e) { return { ok: false, mesej: e instanceof Error ? e.message : "Carian gagal.", murid: [] }; }
@@ -422,10 +445,12 @@ export async function suntingPesertaAktiviti(id: string, muridId: string, input:
   const { saya } = await akses();
   if (!uuid(muridId)) throw new Error("Murid tidak sah.");
   const nama = input.nama.trim().replace(/\s+/g, " ").toUpperCase();
-  const no_kp = input.no_kp.replace(/[- ]/g, "");
+  // Kosong/bertopeng = pengurus tidak nampak nombor penuh dan tidak menukarnya.
+  const kekalKp = !input.no_kp.trim() || bertopeng(input.no_kp);
+  let no_kp = input.no_kp.replace(/[- ]/g, "");
   const kelas = input.kelas.trim().replace(/\s+/g, " ").toUpperCase();
   if (nama.length < 2 || nama.length > 200) throw new Error("Nama murid mesti 2–200 aksara.");
-  if (!/^\d{12}$/.test(no_kp)) throw new Error("No. MyKid mesti 12 digit.");
+  if (!kekalKp && !/^\d{12}$/.test(no_kp)) throw new Error("No. MyKid mesti 12 digit.");
   if (!kelas || kelas.length > 100) throw new Error("Kelas tidak sah.");
   const db = klienTulis();
   const [pesertaAsal, jawapanAsal] = await Promise.all([
@@ -434,6 +459,7 @@ export async function suntingPesertaAktiviti(id: string, muridId: string, input:
   ]);
   const p0 = pesertaAsal[0], j0 = jawapanAsal[0];
   if (!p0 && !j0) throw new Error("Murid ini tiada dalam senarai peserta atau akuan aktiviti ini.");
+  if (kekalKp) no_kp = p0?.no_kp ?? j0.data.muridKp;
 
   if (p0) await db.minta(`borang_peserta?aktiviti_id=eq.${id}&murid_id=eq.${muridId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ nama, no_kp, kelas }) });
 
@@ -456,10 +482,11 @@ export async function suntingPesertaAktiviti(id: string, muridId: string, input:
     }
    }
   }
+  const nampak = await muridNampakKp();
   return {
    ok: true,
    mesej: `Butiran ${nama} dikemas kini${akuanDikemas ? " — termasuk dalam akuan yang sudah dihantar (jawapan ibu bapa yang lain kekal)" : ""}.`,
-   peserta: { murid_id: muridId, nama, no_kp, kelas },
+   peserta: { murid_id: muridId, nama, no_kp: !nampak || nampak.has(muridId) ? no_kp : topengKp(no_kp), kelas },
    akuanDikemas,
   };
  } catch (e) {

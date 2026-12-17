@@ -9,6 +9,7 @@ import {
 } from "@/lib/borang-aktiviti";
 import { julatTarikh, akuanLewat, type AktivitiBorang, type JawapanAktiviti } from "@/data/borang-aktiviti";
 import CetakAkuan from "@/components/CetakAkuan";
+import { bertopeng, kunciKp } from "@/lib/topeng-kp";
 
 type Peserta = { murid_id: string; nama: string; no_kp: string; kelas: string; baharu?: boolean };
 
@@ -173,9 +174,9 @@ export default function Panel({ senarai, skop }: { senarai: AktivitiBorang[]; sk
   };
 
   const muridHantar = new Set(jawapan.map((j) => j.murid_id).filter(Boolean));
-  const kpHantar = new Set(jawapan.map((j) => j.data.muridKp));
-  const sudahHantar = (p: Peserta) => muridHantar.has(p.murid_id) || kpHantar.has(p.no_kp);
-  const lewat = new Set(jawapan.filter((j) => akuanLewat(j.dicipta, pilih?.tutup)).flatMap((j) => [j.murid_id ?? "", j.data.muridKp]));
+  const kpHantar = new Set(jawapan.map((j) => kunciKp(j.data.muridKp, j.data.muridNama)));
+  const sudahHantar = (p: Peserta) => muridHantar.has(p.murid_id) || kpHantar.has(kunciKp(p.no_kp, p.nama));
+  const lewat = new Set(jawapan.filter((j) => akuanLewat(j.dicipta, pilih?.tutup)).flatMap((j) => [j.murid_id ?? "", kunciKp(j.data.muridKp, j.data.muridNama)]));
   const ChipLewat = () => <span className="ml-1 shrink-0 rounded-full bg-[#fdecec] px-2 py-0.5 text-[11px] font-semibold text-[#8f2424]">Lewat</span>;
 
   return (
@@ -272,7 +273,7 @@ export default function Panel({ senarai, skop }: { senarai: AktivitiBorang[]; sk
                     <span className="block text-xs text-slate-500">{p.kelas} · {p.no_kp}</span>
                   </span>
                   {sudahHantar(p)
-                    ? <span className="flex shrink-0 items-center"><span className="rounded-full bg-[#eef8f2] px-2 py-0.5 text-[11px] font-semibold text-[#167a4b]">Diterima</span>{(lewat.has(p.murid_id) || lewat.has(p.no_kp)) && <ChipLewat />}</span>
+                    ? <span className="flex shrink-0 items-center"><span className="rounded-full bg-[#eef8f2] px-2 py-0.5 text-[11px] font-semibold text-[#167a4b]">Diterima</span>{(lewat.has(p.murid_id) || lewat.has(kunciKp(p.no_kp, p.nama))) && <ChipLewat />}</span>
                     : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">Menunggu</span>}
                   <button disabled={sibuk} onClick={() => setMenuPeserta((m) => (m === p.murid_id ? null : p.murid_id))}
                     aria-label={`Pilihan untuk ${p.nama}`} aria-expanded={menuPeserta === p.murid_id}
@@ -450,7 +451,8 @@ function BorangSuntingMurid({ nama, noKp, kelas, sibuk, adaAkuan, onSimpan, onBa
         <input name="nama" defaultValue={nama} required minLength={2} maxLength={200} className={kelasInput} />
       </label>
       <label className="min-w-0 text-xs font-semibold text-navy-800">No. MyKid (tanpa -)
-        <input name="no_kp" defaultValue={noKp} required inputMode="numeric" pattern="[0-9 \-]{12,14}" title="12 digit" className={kelasInput} />
+        <input name="no_kp" defaultValue={bertopeng(noKp) ? "" : noKp} required={!bertopeng(noKp)}
+          placeholder={bertopeng(noKp) ? `Kekal ${noKp}` : undefined} inputMode="numeric" pattern="[0-9 \-]{12,14}" title="12 digit" className={kelasInput} />
       </label>
       <label className="min-w-0 text-xs font-semibold text-navy-800">Kelas
         <input name="kelas" defaultValue={kelas} required maxLength={100} className={kelasInput} />

@@ -11,6 +11,7 @@ import { hantar } from "./notifikasi";
 import { bacaSenaraiMurid } from "./kenal-murid";
 import { kelasBolehSunting } from "./guru-kelas";
 import { sahInt, sahTarikh, sahUuid } from "./sah";
+import { topengKp } from "./topeng-kp";
 
 /**
  * Rancangan Makanan Tambahan (RMT) — permintaan pengguna E.
@@ -189,7 +190,14 @@ export async function senaraiRosterRmt(
       (a, b) => a.tahun - b.tahun || a.kelas.localeCompare(b.kelas, "ms") ||
         a.nama.localeCompare(b.nama, "ms"),
     );
-    return { belumSedia: false, boleh: true, senarai: selaras };
+    // Semua guru mengisi kehadiran RMT, tetapi No. KP penuh hanya untuk
+    // admin, pentadbir dan guru kelas murid itu (lihat topeng-kp.ts).
+    const kelasSaya = await kelasBolehSunting();
+    return {
+      belumSedia: false, boleh: true,
+      senarai: kelasSaya === null ? selaras : selaras.map((m) =>
+        kelasSaya.includes(labelKelasRmt(m.tahun, m.kelas)) ? m : { ...m, no_kp: topengKp(m.no_kp) }),
+    };
   } catch (e) {
     if (belumDipasang(e, "pbd_rmt_murid")) return { belumSedia: true, boleh: true, senarai: [] };
     throw e;
