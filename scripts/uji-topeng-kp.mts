@@ -24,7 +24,11 @@ const fungsi = (nama: string) => {
 };
 for (const nama of ["pesertaAktiviti", "jawapanAktiviti", "cariMuridAktiviti", "suntingPesertaAktiviti"]) {
   const badan = fungsi(nama);
-  assert.ok(badan.includes("muridNampakKp()") && /topeng(Kp|Akuan)\(/.test(badan), `${nama} menghantar No. KP tanpa topeng`);
+  // Carian meliputi SEMUA murid sekolah, jadi pembina borang pun tidak dikecualikan di situ.
+  const pagar = nama === "cariMuridAktiviti" ? "muridNampakKp()" : "nampakDalamAktiviti(a)";
+  assert.ok(badan.includes(pagar) && /topeng(Kp|Akuan)\(/.test(badan), `${nama} menghantar No. KP tanpa topeng`);
 }
+assert.ok(aktiviti.includes("return a.pengurus_emel === saya.emel ? null : muridNampakKp();"), "hanya pembina borang dikecualikan");
+assert.ok(readFileSync("src/lib/rmt.ts", "utf8").includes("const kelasSaya = await kelasBolehUrusRosterRmt();"), "Guru RMT mesti nampak penuh");
 assert.ok(/topengKp\(m\.no_kp\)/.test(readFileSync("src/lib/rmt.ts", "utf8")), "roster RMT menghantar No. KP tanpa topeng");
 console.log("Topeng No. KP: semua semakan lulus.");

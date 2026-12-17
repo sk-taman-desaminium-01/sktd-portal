@@ -97,6 +97,15 @@ export async function modulAktivitiSedia() {
    return false;
  }
 }
+/**
+ * Murid yang No. KP penuhnya boleh dilihat DALAM satu aktiviti; `null` = semua.
+ * Pengurus yang membina borang nampak semua murid yang didaftarkan di dalamnya
+ * (keputusan pemilik 18 Dis 2026). Pengurus lain hanya membantu: bertopeng.
+ */
+async function nampakDalamAktiviti(a: AktivitiBorang): Promise<Set<string> | null> {
+ const { saya } = await akses();
+ return a.pengurus_emel === saya.emel ? null : muridNampakKp();
+}
 /** Topeng SEMUA No. KP dalam satu akuan: murid, penjaga, dan jejak pindaan. */
 function topengAkuan(d: AkuanAktiviti): AkuanAktiviti {
  return {
@@ -149,9 +158,9 @@ export async function ciptaAktiviti(input: Omit<AktivitiBorang,"id"|"pengurus_em
  } catch(e) {return {ok:false,mesej:e instanceof Error?e.message:"Gagal menyimpan."};}
 }
 export async function pesertaAktiviti(id: string) {
- await urus(id);
+ const a = await urus(id);
  const [nampak, peserta] = await Promise.all([
-  muridNampakKp(),
+  nampakDalamAktiviti(a),
   bacaSemua<{murid_id:string;nama:string;no_kp:string;kelas:string}>(`borang_peserta?select=murid_id,nama,no_kp,kelas&aktiviti_id=eq.${id}&order=nama.asc,murid_id.asc`),
  ]);
  return peserta.map((p) => !nampak || nampak.has(p.murid_id) ? p : { ...p, no_kp: topengKp(p.no_kp) });
@@ -234,9 +243,9 @@ export async function tambahPesertaAktiviti(id: string, teks: string, simpan=fal
  } catch(e) {return {ok:false,mesej:e instanceof Error?e.message:"Gagal membaca peserta."};}
 }
 export async function jawapanAktiviti(id:string):Promise<JawapanAktiviti[]> {
- await urus(id);
+ const a = await urus(id);
  const [nampak, jawapan] = await Promise.all([
-  muridNampakKp(),
+  nampakDalamAktiviti(a),
   bacaSemua<JawapanAktiviti>(`borang_jawapan?select=id,aktiviti_id,murid_id,data,dicipta&aktiviti_id=eq.${id}&order=dicipta.asc,id.asc`),
  ]);
  return jawapan.map((j) => !nampak || (j.murid_id && nampak.has(j.murid_id)) ? j : { ...j, data: topengAkuan(j.data) });
@@ -441,7 +450,7 @@ export async function buangPesertaAktiviti(id: string, muridId: string) {
  */
 export async function suntingPesertaAktiviti(id: string, muridId: string, input: { nama: string; no_kp: string; kelas: string }) {
  try {
-  await urus(id);
+  const a = await urus(id);
   const { saya } = await akses();
   if (!uuid(muridId)) throw new Error("Murid tidak sah.");
   const nama = input.nama.trim().replace(/\s+/g, " ").toUpperCase();
@@ -482,7 +491,7 @@ export async function suntingPesertaAktiviti(id: string, muridId: string, input:
     }
    }
   }
-  const nampak = await muridNampakKp();
+  const nampak = await nampakDalamAktiviti(a);
   return {
    ok: true,
    mesej: `Butiran ${nama} dikemas kini${akuanDikemas ? " — termasuk dalam akuan yang sudah dihantar (jawapan ibu bapa yang lain kekal)" : ""}.`,

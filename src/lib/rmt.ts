@@ -191,8 +191,8 @@ export async function senaraiRosterRmt(
         a.nama.localeCompare(b.nama, "ms"),
     );
     // Semua guru mengisi kehadiran RMT, tetapi No. KP penuh hanya untuk
-    // admin, pentadbir dan guru kelas murid itu (lihat topeng-kp.ts).
-    const kelasSaya = await kelasBolehSunting();
+    // admin, pentadbir, Guru RMT dan guru kelas murid itu (lihat topeng-kp.ts).
+    const kelasSaya = await kelasBolehUrusRosterRmt();
     return {
       belumSedia: false, boleh: true,
       senarai: kelasSaya === null ? selaras : selaras.map((m) =>
