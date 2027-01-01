@@ -21,6 +21,17 @@ import { tokenNama } from "./borang-aktiviti.ts";
  *  3. PPKI disenaraikan sebagai "SUNFLOWER" sahaja, tanpa awalan PPKI.
  */
 
+/**
+ * Seksyen guru kelas dalam buku, ikut kod ATAU tajuk.
+ *
+ * Edisi 2027 bertajuk "SENARAI NAMA GURU KELAS 2027" dan tersimpan sebagai
+ * "Senarai Guru" oleh penghurai lama. Tajuknya masih betul, jadi buku itu
+ * tidak perlu dimuat naik semula.
+ */
+export function ialahSeksyenGuruKelas(s: { kod: string; tajuk: string }): boolean {
+  return s.kod === "gurukelas" || /\bGURU KELAS\b/i.test(s.tajuk);
+}
+
 /** Nama kelas tanpa tahun → label rasmi, dengan tahun daripada baris tajuk. */
 function labelRasmi(tahun: number | null, namaKelas: string): string | null {
   const bersih = namaKelas.toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -93,15 +104,20 @@ export function pasanganGuruKelas(
        ("1" | "DEDIKASI" | …) atau bercantum dengan kelas ("1 DEDIKASI" | …).
        Kedua-duanya berlaku pada buku yang sama, bergantung bagaimana
        penghurai PDF memecahkan barisnya. */
-    const awal = /^(\d{1,2})\s*(.*)$/.exec(isi[0]);
+    const awal = /^(\d{1,2})[.)\s]*(.*)$/.exec(isi[0]);
     if (!awal) continue;
 
     const selKelas = lajur ? (sel[lajur.kelas] ?? "") : (awal[2] || isi[1] || "");
     // Buang nombor BIL yang bercantum di hadapan nama kelas.
-    const namaKelas = selKelas.replace(/^\s*\d{1,2}\s+/, "").trim() || awal[2].trim();
+    const namaKelas = selKelas.replace(/^\s*\d{1,2}[.)\s]+/, "").trim() || awal[2].trim();
     const namaGuru = (lajur ? sel[lajur.guru] : isi[2]) ?? "";
     if (!namaKelas || !namaGuru) continue;
 
+    /* Tajuk "TAHUN 2" yang hilang: penghurai lama membuangnya bila ia tajuk
+       muka. BIL kembali ke 1 dengan kelas yang SUDAH ada dalam tahun semasa
+       hanya boleh bermakna jadual tahun berikutnya. */
+    const semasa = labelRasmi(tahun, namaKelas);
+    if (Number(awal[1]) === 1 && tahun !== null && tahun < 6 && semasa && dilihat.has(semasa)) tahun++;
     const kelas = labelRasmi(tahun, namaKelas);
     if (!kelas || dilihat.has(kelas)) continue;
     // Nama guru mesti dua perkataan; sel kosong atau "-" bukan nama.

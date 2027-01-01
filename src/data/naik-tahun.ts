@@ -17,6 +17,8 @@
  * daripada import.
  */
 
+import { SEKOLAH } from "./sekolah.ts";
+
 export interface Pendaftaran {
   murid_id: string;
   tahun: number;
@@ -47,6 +49,12 @@ export interface RancanganNaik {
   taburan: { tahun: number; bil: number }[];
   /** Perkara yang manusia patut baca sebelum menekan. */
   amaran: string[];
+}
+
+/** PPKI dikenali melalui aliran atau nama kelasnya (SUNFLOWER, LILY, …). */
+function ialahPpki(p: Pendaftaran): boolean {
+  const nama = (p.kelas ?? "").trim().toUpperCase();
+  return p.aliran === "ppki" || /^PPKI\b/.test(nama) || SEKOLAH.kelasKhas.some((k) => k === nama);
 }
 
 /**
@@ -87,6 +95,13 @@ export function rancangNaik(
     nampak.add(p.murid_id);
 
     if (set.has(p.murid_id)) { sudahAda.push(p.murid_id); continue; }
+
+    // PPKI tanpa tahun (0) tidak naik nombor tahun, tetapi MESTI ada dalam
+    // sesi baharu. Dibawa dalam kelas yang sama; guru menukar kelasnya.
+    if (p.tahun === 0 && p.kelas?.trim() && ialahPpki(p)) {
+      naik.push({ murid_id: p.murid_id, dari: 0, ke: 0, kelas: p.kelas, aliran: p.aliran ?? "" });
+      continue;
+    }
 
     if (!Number.isInteger(p.tahun) || p.tahun < 1 || p.tahun > 6) {
       ditolak.push({ murid_id: p.murid_id, sebab: `Tahun ${p.tahun} bukan 1–6.` });

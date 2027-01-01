@@ -176,7 +176,7 @@ export const SEKOLAH = {
     "IRIS", "DAISY", "ROSE", "TULIP",
   ],
   // Kelas yang benar-benar dibuka ikut tahun (dari SlipOCRTab.tsx repo gpi):
-  // Tahun 4–6 tiada kelas MAJU.
+  // MAJU: Tahun 1–4 mulai 2027 (Buku Pengurusan 2027). Tahun 5–6 belum ada.
   kelasBase: {
     tahap1: [
       "AMANAH", "DEDIKASI", "EFEKTIF", "INOVATIF", "INTELEK",
@@ -186,6 +186,8 @@ export const SEKOLAH = {
       "AMANAH", "DEDIKASI", "EFEKTIF", "INOVATIF", "INTELEK",
       "MATRIKS", "NILAM", "SUKSES", "USAHA",
     ],
+    /** Kelas di luar set tahap, ikut tahun. 2028: tambah 5. */
+    tambahan: { 4: ["MAJU"] } as Record<number, string[]>,
   },
 
   /* --- Prasarana — "Jelajah Kampus" di halaman Tentang Sekolah --- */

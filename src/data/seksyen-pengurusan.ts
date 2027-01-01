@@ -28,7 +28,7 @@
  * Naikkan apabila pembacaan berubah: penapis baharu, bentuk baharu,
  * pembetulan yang mengubah baris yang dihasilkan.
  */
-export const VERSI_PENGHURAI = "2026.09.17c";
+export const VERSI_PENGHURAI = "2027.01.02a";
 
 export type KodSeksyen =
   | "guru"          // senarai nama guru
@@ -93,7 +93,7 @@ export interface JenisSeksyen {
 export const JENIS_SEKSYEN: JenisSeksyen[] = [
   {
     kod: "gurukelas", nama: "Guru Kelas", bentuk: "jadual", bolehAwam: false,
-    kunci: ["guru kelas", "guru tingkatan", "senarai guru kelas"],
+    kunci: ["guru kelas", "guru tingkatan", "senarai guru kelas", "senarai nama guru kelas"],
     suapan: "Menetapkan guru kelas — membuka kunci penyuntingan jadual waktu, dan ePBD kemudian.",
   },
   {

@@ -45,6 +45,10 @@ export default async function Admin() {
     { href: "/admin/jadual", nama: "Jadual Waktu", ikon: "🗓️", bahagian: "kurikulum",
       ringkas: "Jadual setiap kelas. Ibu bapa melihatnya di laman sekolah." },
     ...(bolehGuruKelas
+      ? [{ href: "/admin/naik-tahun", nama: "Naik Tahun", ikon: "⬆️", bahagian: "pentadbiran" as const,
+           ringkas: "Naikkan murid dan guru kelas ke sesi baharu." }]
+      : []),
+    ...(bolehGuruKelas
       ? [{ href: "/admin/guru-kelas", nama: "Jawatankuasa Sekolah", ikon: "🧑‍🏫", bahagian: "pentadbiran" as const,
            ringkas: "Lantikan guru kelas, guru RMT, guru disiplin & pengurus pasukan." }]
       : []),

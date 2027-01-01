@@ -6,12 +6,10 @@ import { importFailMurid, type HasilFail } from "@/lib/fail-murid";
 import { sediaMuatan } from "@/data/muatan-pelayar";
 import { bacaImbasan } from "@/data/ocr-pelayar";
 import {
-  tugaskanGuruSubjek, buangTugasanGuruSubjek, naikTahunTindakan, cubaNaikTahun,
-  undoNaikTahunTindakan, senaraiSesiTindakan, jadikanSesiAktif,
+  tugaskanGuruSubjek, buangTugasanGuruSubjek,
   muridKelasTindakan, suntingMuridTindakan,
   buangMuridTindakan, tukarKelasTindakan, tetapUasaTindakan, type MuridRingkas,
 } from "@/lib/tindakan-pbd";
-import type { RancanganNaik } from "@/data/naik-tahun";
 import PilihCari from "@/components/PilihCari";
 import PukalMurid from "./PukalMurid";
 import { SUBJEK, namaSubjek } from "@/data/subjek";
@@ -40,21 +38,16 @@ export interface Tugasan {
 }
 
 export default function PanelUrusPbd({
-  tugasanAwal, senaraiGuru, senaraiKelas, semuaKelas, tahunSesi, jumlahMurid, uasaAktifAwal,
+  tugasanAwal, senaraiGuru, senaraiKelas, semuaKelas, uasaAktifAwal,
 }: {
   tugasanAwal: Tugasan[];
   senaraiGuru: { emel: string; nama: string }[];
   senaraiKelas: { tahun: number; kelas: string }[];
   /** Setiap kelas sekolah, termasuk yang belum ada murid. */
   semuaKelas: string[];
-  tahunSesi: number;
-  jumlahMurid: number;
   uasaAktifAwal: boolean;
 }) {
   /* --------------------------------------------------------------- sesi */
-  const [sahNaik, setSahNaik] = useState(false);
-  const [sibukSesi, setSibukSesi] = useState(false);
-  const [mesejSesi, setMesejSesi] = useState<{ ok: boolean; teks: string } | null>(null);
   const [uasaAktif, setUasaAktif] = useState(uasaAktifAwal);
   const [sibukUasa, setSibukUasa] = useState(false);
   const [mesejUasa, setMesejUasa] = useState<{ ok: boolean; teks: string } | null>(null);
@@ -67,87 +60,6 @@ export default function PanelUrusPbd({
       if (r.ok) setUasaAktif((v) => !v);
     } finally {
       setSibukUasa(false);
-    }
-  }
-
-  const [cuba, setCuba] = useState<
-    { rancangan: RancanganNaik; gerak: { label: string; bil: number }[] } | null
-  >(null);
-
-  /**
-   * Larian kering. Tidak menulis apa-apa, boleh diulang.
-   *
-   * Butang sebenar dikunci sehingga ini dijalankan — naik tahun berlaku
-   * sekali setahun kepada setiap murid sekali, dan orang yang menekannya
-   * tidak akan pernah cukup biasa dengannya untuk perasan bila ia salah.
-   */
-  async function cubaDahulu() {
-    setSibukSesi(true);
-    setMesejSesi(null);
-    try {
-      const r = await cubaNaikTahun();
-      setMesejSesi({ ok: r.ok, teks: r.mesej });
-      setCuba(r.ok && r.rancangan ? { rancangan: r.rancangan, gerak: r.gerak ?? [] } : null);
-    } finally {
-      setSibukSesi(false);
-    }
-  }
-
-  const [sahUndo, setSahUndo] = useState(false);
-
-  /**
-   * Senarai sesi, untuk berpindah antara tahun tanpa memadam apa-apa.
-   *
-   * Ini jalan pulang yang paling ringan, dan yang paling kerap diperlukan:
-   * pengguna yang menguji naik tahun mahu berdiri semula di tahun yang
-   * betul, bukan semestinya membuang tahun yang baharu.
-   */
-  const [sesi, setSesi] = useState<{ tahun_sesi: number; status: string }[] | null>(null);
-
-  useEffect(() => {
-    void senaraiSesiTindakan().then((r) => setSesi(r.sesi ?? null));
-  }, []);
-
-  async function pindahSesi(tahun: number) {
-    setSibukSesi(true);
-    try {
-      const r = await jadikanSesiAktif(tahun);
-      setMesejSesi({ ok: r.ok, teks: r.mesej });
-      if (r.ok) {
-        setSesi((l) =>
-          (l ?? []).map((s) => ({ ...s, status: s.tahun_sesi === tahun ? "aktif" : "tutup" })),
-        );
-      }
-    } finally {
-      setSibukSesi(false);
-    }
-  }
-
-  /**
-   * Patah balik selepas ujian.
-   *
-   * Operasi yang tiada jalan pulang bermakna orang takut mengujinya — dan
-   * operasi yang tidak pernah diuji ialah operasi yang gagal pada 1 Januari.
-   */
-  async function undoNaik() {
-    setSibukSesi(true);
-    try {
-      const r = await undoNaikTahunTindakan();
-      setMesejSesi({ ok: r.ok, teks: r.mesej });
-      if (r.ok) { setSahUndo(false); setCuba(null); }
-    } finally {
-      setSibukSesi(false);
-    }
-  }
-
-  async function naikTahun() {
-    setSibukSesi(true);
-    try {
-      const r = await naikTahunTindakan();
-      setMesejSesi({ ok: r.ok, teks: r.mesej });
-      if (r.ok) setSahNaik(false);
-    } finally {
-      setSibukSesi(false);
     }
   }
 
@@ -337,127 +249,6 @@ export default function PanelUrusPbd({
           </button>
         </div>
         {mesejUasa && <div className="mt-3"><Mesej ok={mesejUasa.ok} teks={mesejUasa.teks} /></div>}
-      </section>
-
-      {/* ---------------- Hujung sesi ---------------- */}
-      <section className="mt-8 rounded-xl border border-garis bg-white p-5">
-        <h2 className="text-base font-bold text-navy-800">Hujung sesi</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-500">
-          Menaikkan semua murid satu tahun. Tahun 6 ditandakan tamat.
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-navy-800">
-          <b>Keputusan sesi {tahunSesi} tidak disentuh.</b>
-        </p>
-
-        {mesejSesi && <div className="mt-3"><Mesej ok={mesejSesi.ok} teks={mesejSesi.teks} /></div>}
-
-        {/* TUKAR SESI — jalan pulang yang tidak memadam apa-apa.
-            Dipaparkan sebelum butang naik tahun kerana ia jawapan kepada
-            soalan yang lebih kerap: "saya di tahun yang salah". */}
-        {sesi && sesi.length > 1 && (
-          <div className="mt-4 rounded-xl border border-garis bg-navy-50/40 p-3">
-            <p className="text-xs font-semibold text-slate-500">Sesi persekolahan</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-              Satu sesi aktif pada satu masa. Menukarnya <b>tidak memadam apa-apa</b> —
-              pendaftaran dan nilai setiap sesi kekal seperti sedia ada.
-            </p>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {[...sesi].sort((a, b) => b.tahun_sesi - a.tahun_sesi).map((x) => (
-                <li key={x.tahun_sesi}>
-                  <button
-                    onClick={() => void pindahSesi(x.tahun_sesi)}
-                    disabled={sibukSesi || x.status === "aktif"}
-                    aria-pressed={x.status === "aktif"}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                      x.status === "aktif"
-                        ? "border-navy-700 bg-navy-700 text-white"
-                        : "border-garis text-slate-600 hover:border-navy-700 disabled:opacity-50"
-                    }`}
-                  >
-                    {x.tahun_sesi}
-                    {x.status === "aktif" && " · aktif"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {cuba && <SemakanNaik {...cuba} tahunSesi={tahunSesi} />}
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => void cubaDahulu()}
-            disabled={sibukSesi}
-            className="rounded-lg border border-garis px-4 py-2 text-sm font-semibold text-navy-700 hover:border-navy-700 disabled:opacity-50"
-          >
-            {sibukSesi && !sahNaik ? "Menyemak…" : "Semak dahulu"}
-          </button>
-
-          {/* PATAH BALIK. Ia bukan butang utama dan tidak sepatutnya kelihatan
-              seperti satu — tetapi ia mesti ada, kalau tidak naik tahun
-              menjadi operasi yang orang takut menguji. */}
-          {sahUndo ? (
-            <span className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-[#8f2b2b]">
-                Buang pendaftaran sesi terbaharu dan buka semula sesi sebelumnya?
-                Nilai PBD yang sudah diisi akan menghentikan operasi ini.
-              </span>
-              <button
-                onClick={() => void undoNaik()}
-                disabled={sibukSesi}
-                className="rounded-lg bg-[#8f2b2b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {sibukSesi ? "…" : "Ya, patah balik"}
-              </button>
-              <button onClick={() => setSahUndo(false)} className="text-sm text-slate-500 underline">
-                Batal
-              </button>
-            </span>
-          ) : (
-            <button
-              onClick={() => setSahUndo(true)}
-              disabled={sibukSesi}
-              className="text-sm text-slate-500 underline hover:text-[#8f2b2b] disabled:opacity-50"
-            >
-              Patah balik naik tahun
-            </button>
-          )}
-        </div>
-
-        <div className="mt-3">
-          {sahNaik ? (
-            <span className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-[#8f2b2b]">
-                Naikkan {jumlahMurid} murid ke sesi {tahunSesi + 1}?
-              </span>
-              <button
-                onClick={() => void naikTahun()}
-                disabled={sibukSesi}
-                className="rounded-lg bg-navy-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {sibukSesi ? "Menjalankan…" : "Ya, naikkan"}
-              </button>
-              <button onClick={() => setSahNaik(false)} className="text-sm text-slate-500 underline">
-                Batal
-              </button>
-            </span>
-          ) : (
-            <button
-              onClick={() => setSahNaik(true)}
-              disabled={!cuba}
-              title={cuba ? undefined : "Tekan Semak dahulu."}
-              className="rounded-lg border border-navy-700 px-4 py-2 text-sm font-semibold text-navy-700 disabled:border-garis disabled:text-slate-500"
-            >
-              Tutup sesi {tahunSesi} &amp; naik tahun
-            </button>
-          )}
-          {!cuba && (
-            <p className="mt-2 text-xs text-slate-500">
-Tekan <b>Semak dahulu</b> sebelum ini boleh digunakan.
-            </p>
-          )}
-        </div>
       </section>
 
       {/* ---------------- Masukkan murid ---------------- */}
@@ -844,73 +635,6 @@ function Berbilang({
     <div className="mt-4">
       <p className="mb-1 text-xs font-semibold text-slate-500">{tajuk}</p>
       {isi}
-    </div>
-  );
-}
-
-
-/**
- * Apa yang AKAN berlaku — dibaca sebelum apa-apa ditulis.
- *
- * Taburan per tahun ialah semakan mata kasar yang paling berkesan: guru yang
- * tahu sekolahnya ada kira-kira 120 murid setiap tahun akan nampak "Tahun 4:
- * 12" dalam sesaat, sedangkan mereka tidak akan pernah membaca 700 nama.
- */
-function SemakanNaik({ rancangan, gerak, tahunSesi }: {
-  rancangan: RancanganNaik;
-  gerak: { label: string; bil: number }[];
-  tahunSesi: number;
-}) {
-  return (
-    <div className="mt-3 rounded-xl border border-garis bg-navy-50/40 p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-Semakan · sesi {tahunSesi} → {tahunSesi + 1}
-      </p>
-
-      <div className="mt-2 flex flex-wrap gap-4 text-sm">
-        <span><b className="text-navy-800">{rancangan.naik.length}</b> naik</span>
-        <span><b className="text-navy-800">{rancangan.tamat.length}</b> tamat (Tahun 6)</span>
-        {rancangan.sudahAda.length > 0 && (
-          <span><b className="text-navy-800">{rancangan.sudahAda.length}</b> dilangkau</span>
-        )}
-        {rancangan.ditolak.length > 0 && (
-          <span className="text-[#8f2b2b]"><b>{rancangan.ditolak.length}</b> ditolak</span>
-        )}
-      </div>
-
-      {rancangan.taburan.length > 0 && (
-        <p className="mt-2 text-xs text-slate-600">
-          Selepas naik:{" "}
-          {rancangan.taburan.map((t) => `Tahun ${t.tahun}: ${t.bil}`).join(" · ")}
-        </p>
-      )}
-
-      {rancangan.amaran.length > 0 && (
-        <ul className="mt-2 space-y-1">
-          {rancangan.amaran.map((a, i) => (
-            <li key={i} className="text-xs leading-relaxed text-[#7a5a12]">⚠ {a}</li>
-          ))}
-        </ul>
-      )}
-
-      {rancangan.ditolak.length > 0 && (
-        <ul className="mt-2 max-h-32 space-y-0.5 overflow-auto text-xs text-[#8f2b2b]">
-          {rancangan.ditolak.slice(0, 40).map((d, i) => (
-            <li key={i}>{d.murid_id} — {d.sebab}</li>
-          ))}
-        </ul>
-      )}
-
-      {gerak.length > 0 && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-slate-500">
-            Pergerakan setiap kelas ({gerak.length})
-          </summary>
-          <ul className="mt-1 max-h-48 space-y-0.5 overflow-auto text-xs text-slate-600">
-            {gerak.map((g) => <li key={g.label}>{g.label} · {g.bil} murid</li>)}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }

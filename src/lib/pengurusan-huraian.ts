@@ -768,7 +768,9 @@ export function kesanSeksyen(muka: MukaDokumen[]): SeksyenDikesan[] {
       // menjadi baris satu sel, dan ia BUKAN data — ia tajuk yang admin sudah
       // nampak di kepala seksyen.
       const tajukSeksyen = new Set(
-        s.muka.map((m) => tajukMuka(m.baris).trim().toUpperCase()).filter((t) => t !== ""),
+        s.muka.map((m) => tajukMuka(m.baris).trim().toUpperCase()).filter((t) => t !== "")
+          // "TAHUN 2" di kepala muka ialah DATA dalam seksyen guru kelas: tanpanya kelas itu tiada tahun.
+          .filter((t) => !/^TAHUN\s*[1-6]$/.test(t)),
       );
       for (const g of grid) {
         // NOMBOR MUKA SURAT DI KAKI (atau kepala) MUKA.

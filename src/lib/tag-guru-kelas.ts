@@ -5,7 +5,7 @@ import { klienTulis } from "./supabase-pelayan";
 import { tahunSesiAktif } from "./sesi-aktif";
 import { senaraiDokumen, seksyenDokumen, barisSeksyen } from "./pengurusan";
 import { tetapGuruKelas } from "./guru-kelas";
-import { pasanganGuruKelas } from "@/data/guru-kelas-buku";
+import { ialahSeksyenGuruKelas, pasanganGuruKelas } from "@/data/guru-kelas-buku";
 import { samaOrang, palingHampir } from "@/data/padan-nama";
 import { revalidatePath } from "next/cache";
 
@@ -78,7 +78,7 @@ export async function tagGuruKelas(tulis = false): Promise<HasilTag> {
     return { ok: false, ditulis: false, calon: [], mesej: "Belum ada Buku Pengurusan dimuat naik." };
   }
   const seksyen = await seksyenDokumen(dokumen[0].id);
-  const gk = seksyen.filter((s) => s.kod === "gurukelas");
+  const gk = seksyen.filter(ialahSeksyenGuruKelas);
   if (gk.length === 0) {
     return {
       ok: false, ditulis: false, calon: [],

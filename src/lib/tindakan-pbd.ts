@@ -8,12 +8,10 @@ import { namaSubjek } from "@/data/subjek";
 import {
   kuasaPbd, sesiSemasa, muridKelas, nilaiPendaftaran, simpanNilai,
   simpanUlasan, ulasanKelas, bolehTulisNilai, bolehLihatKelas, labelKelas,
-  tetapGuruSubjek, buangGuruSubjek, naikTahun, naikTahunKering, undoNaikTahun,
-  padamSesi, tetapSesi, senaraiSesi, suntingMurid, buangPendaftaran,
+  tetapGuruSubjek, buangGuruSubjek, suntingMurid, buangPendaftaran,
   tukarKelasMurid, adakahUasaAktif, tetapUasaAktif,
   type Nilai,
 } from "./pbd";
-import { gerakKelas, type RancanganNaik } from "@/data/naik-tahun";
 import { hantar } from "./notifikasi";
 import { sahInt } from "./sah";
 
@@ -331,77 +329,6 @@ export async function buangTugasanGuruSubjek(id: string): Promise<HasilPbd> {
   }
 }
 
-/**
- * Tutup sesi semasa, buka sesi baharu, dan naikkan semua murid.
- *
- * Tiga langkah dalam SATU tindakan kerana ketiga-tiganya mesti berlaku
- * bersama: sesi lama yang masih terbuka membenarkan keputusannya diubah
- * selepas slip diedarkan, dan sesi baharu tanpa murid bermakna tiada
- * sesiapa boleh mengisi apa-apa.
- */
-/**
- * SESI PERCUBAAN — jalankan naik tahun tanpa menulis apa-apa.
- *
- * Pengguna meminta percubaan sebelum 1 Januari 2027, dan ini bentuknya:
- * rancangan penuh atas data sebenar, dipapar untuk dibaca, boleh diulang
- * seberapa kerap yang dimahukan. Peraturan keras #5 — larian kering dahulu —
- * dan ini operasi yang paling wajar mematuhinya.
- */
-export async function cubaNaikTahun(): Promise<
-  HasilPbd & { rancangan?: RancanganNaik; gerak?: { label: string; bil: number }[] }
-> {
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    const sesi = await sesiSemasa();
-    if (!sesi) return { ok: false, mesej: "Tiada sesi untuk dinaikkan." };
-    const rancangan = await naikTahunKering(sesi.tahun_sesi, sesi.tahun_sesi + 1);
-    return {
-      ok: true,
-      rancangan,
-      gerak: gerakKelas(rancangan),
-      mesej:
-        `Larian kering sahaja — TIADA apa yang ditulis. ` +
-        `${rancangan.naik.length} murid akan naik, ${rancangan.tamat.length} Tahun 6 akan tamat` +
-        (rancangan.sudahAda.length > 0 ? `, ${rancangan.sudahAda.length} dilangkau` : "") +
-        (rancangan.ditolak.length > 0 ? `, ${rancangan.ditolak.length} ditolak` : "") +
-        ".",
-    };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
-export async function naikTahunTindakan(): Promise<HasilPbd> {
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    const sesi = await sesiSemasa();
-    if (!sesi) return { ok: false, mesej: "Tiada sesi untuk dinaikkan." };
-
-    const keSesi = sesi.tahun_sesi + 1;
-    const sedia = await senaraiSesi();
-    if (sedia.some((s) => s.tahun_sesi === keSesi)) {
-      return { ok: false, mesej: `Sesi ${keSesi} sudah wujud.` };
-    }
-
-    await tetapSesi(sesi.tahun_sesi, "tutup");
-    await tetapSesi(keSesi, "aktif");
-    const { dinaikkan, tamat, dilangkau } = await naikTahun(sesi.tahun_sesi, keSesi);
-
-    revalidatePath("/admin/pbd");
-    revalidatePath("/pbd");
-    return {
-      ok: true,
-      mesej:
-        `Sesi ${sesi.tahun_sesi} ditutup, sesi ${keSesi} dibuka. ` +
-        `${dinaikkan} murid dinaikkan satu tahun; ${tamat} murid Tahun 6 ditandakan tamat` +
-        (dilangkau > 0 ? `; ${dilangkau} dilangkau kerana sudah berdaftar` : "") + ". " +
-        `Keputusan sesi ${sesi.tahun_sesi} TIDAK disentuh — slipnya kekal boleh dicetak.`,
-    };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
 /* ------------------------------------------------------- betulkan murid */
 
 export interface MuridRingkas {
@@ -653,107 +580,6 @@ export async function tukarKelasTindakan(
     revalidatePath("/admin/pbd");
     revalidatePath("/pbd");
     return { ok: true, mesej: `Dipindahkan ke ${tahun} ${kelas}. Nilai PBDnya ikut sama.` };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
-export async function undoNaikTahunTindakan(): Promise<HasilPbd> {
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    const sesi = await senaraiSesi();
-    if (sesi.length < 2) {
-      return { ok: false, mesej: "Hanya ada satu sesi — tiada naik tahun untuk dipatahkan balik." };
-    }
-    const terkini = Math.max(...sesi.map((s) => s.tahun_sesi));
-    const sebelum = Math.max(...sesi.map((s) => s.tahun_sesi).filter((t) => t < terkini));
-
-    const { dibuang, dipulih } = await undoNaikTahun(sebelum, terkini);
-
-    await tetapSesi(sebelum, "aktif");
-    await tetapSesi(terkini, "tutup");
-    // Sesi sasaran yang kini kosong dibuang supaya senarai sesi tidak
-    // menyimpan tahun yang tidak pernah benar-benar bermula.
-    try {
-      await padamSesi(terkini);
-    } catch {
-      // Ia masih ada pendaftaran yang bukan dari naik tahun. Itu betul —
-      // sesi itu dikekalkan, cuma ditutup.
-    }
-
-    revalidatePath("/admin/pbd");
-    revalidatePath("/pbd");
-    return {
-      ok: true,
-      mesej:
-        `Dipatahkan balik. ${dibuang} pendaftaran sesi ${terkini} dibuang, ` +
-        `${dipulih} murid Tahun 6 dikembalikan kepada aktif. ` +
-        `Sesi ${sebelum} dibuka semula — keadaannya seperti sebelum naik tahun ditekan.`,
-    };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
-/**
- * Senarai sesi, untuk dipapar dan ditukar.
- *
- * Ini jalan pulang yang paling RINGAN: menukar sesi aktif tidak memadam
- * apa-apa. Pengguna yang menguji naik tahun dan mahu kembali ke 2026 tidak
- * semestinya mahu membuang sesi 2027 — kadang mereka hanya mahu berdiri di
- * tempat yang betul semula.
- */
-export async function senaraiSesiTindakan(): Promise<{
-  ok: boolean; mesej: string; sesi?: { tahun_sesi: number; status: string }[];
-}> {
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    return { ok: true, mesej: "", sesi: await senaraiSesi() };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
-/**
- * Jadikan satu sesi AKTIF, dan tutup yang lain.
- *
- * Satu sesi aktif pada satu masa. Dua sesi terbuka bermakna import dan
- * pengisian TP boleh mendarat di tahun yang salah tanpa sesiapa perasan —
- * dan itu kerosakan yang hanya ditemui berbulan kemudian.
- */
-export async function jadikanSesiAktif(tahunSesi: number): Promise<HasilPbd> {
-  sahInt(tahunSesi, "sesi", 2000, 2100);
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    const semua = await senaraiSesi();
-    if (!semua.some((s) => s.tahun_sesi === tahunSesi)) {
-      return { ok: false, mesej: `Sesi ${tahunSesi} tidak wujud.` };
-    }
-    for (const s of semua) {
-      await tetapSesi(s.tahun_sesi, s.tahun_sesi === tahunSesi ? "aktif" : "tutup");
-    }
-    revalidatePath("/admin/pbd");
-    revalidatePath("/pbd");
-    return {
-      ok: true,
-      mesej:
-        `Sesi ${tahunSesi} kini aktif; sesi lain ditutup. ` +
-        "Tiada data dipadam — pendaftaran dan nilai setiap sesi kekal seperti sedia ada.",
-    };
-  } catch (e) {
-    return { ok: false, mesej: ralat(e) };
-  }
-}
-
-export async function tukarStatusSesi(
-  tahunSesi: number, status: "aktif" | "tutup",
-): Promise<HasilPbd> {
-  sahInt(tahunSesi, "sesi", 2000, 2100);
-  try {
-    await pastikanBoleh("urus_guru_kelas");
-    await tetapSesi(tahunSesi, status);
-    revalidatePath("/admin/pbd");
-    return { ok: true, mesej: `Sesi ${tahunSesi} kini ${status}.` };
   } catch (e) {
     return { ok: false, mesej: ralat(e) };
   }

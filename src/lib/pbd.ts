@@ -3,8 +3,6 @@ import { klienTulis } from "./supabase-pelayan";
 import { pengguna } from "./akses";
 import { boleh } from "./peranan";
 import { kelasBolehSunting } from "./guru-kelas";
-import { rancangNaik, type Pendaftaran, type RancanganNaik } from "@/data/naik-tahun";
-import { bacaSemua } from "./baca-semua";
 
 /**
  * ePBD — pentaksiran bilik darjah.
@@ -88,7 +86,9 @@ export interface TugasSubjek {
 /* ------------------------------------------------------------------ sesi */
 
 /**
- * Sesi persekolahan semasa.
+ * Sesi persekolahan semasa: yang AKTIF; kalau tiada, yang terbaharu.
+ * ("aktif" < "tutup", jadi susunan status meletakkannya dahulu. Dahulu ia
+ * mengambil tahun terbesar sahaja, jadi patah balik ke 2026 tetap memaparkan 2027.)
  *
  * Sesi yang `tutup` menolak SEMUA tulisan. Tanpa kunci ini, satu import
  * tersilap tahun boleh menulis ganti keputusan tahun lepas yang sudah
@@ -98,16 +98,9 @@ export interface TugasSubjek {
 export async function sesiSemasa(): Promise<{ tahun_sesi: number; status: string } | null> {
   const db = klienTulis();
   const baris = (await db.minta(
-    "pbd_sesi?select=tahun_sesi,status&order=tahun_sesi.desc&limit=1",
+    "pbd_sesi?select=tahun_sesi,status&order=status.asc,tahun_sesi.desc&limit=1",
   )) as { tahun_sesi: number; status: string }[];
   return baris[0] ?? null;
-}
-
-export async function senaraiSesi(): Promise<{ tahun_sesi: number; status: string }[]> {
-  const db = klienTulis();
-  return (await db.minta(
-    "pbd_sesi?select=tahun_sesi,status&order=tahun_sesi.desc",
-  )) as { tahun_sesi: number; status: string }[];
 }
 
 /* ------------------------------------------------------------- kebenaran */
@@ -460,244 +453,5 @@ export async function buangGuruSubjek(id: string): Promise<void> {
   await db.minta(`pbd_guru_subjek?id=eq.${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers: { Prefer: "return=minimal" },
-  });
-}
-
-
-/* ------------------------------------------------------------ naik tahun */
-
-/**
- * Buka sesi baharu dan naikkan semua murid satu tahun.
- *
- * ⚠️ INI OPERASI PALING BERBAHAYA DALAM SISTEM, dan rekaannya yang
- * menjadikannya selamat:
- *
- *   · KEPUTUSAN LAMA TIDAK DISENTUH. Murid mendapat pendaftaran BAHARU
- *     untuk sesi baharu; pendaftaran lama dan nilainya kekal, jadi slip
- *     tahun lepas boleh dicetak selamanya.
- *   · BOLEH DIULANG. `unique (murid_id, tahun_sesi)` bermakna menekan
- *     butang dua kali tidak mencipta murid pendua.
- *   · BOLEH DIUNDUR sebelum nilai diisi — padam pendaftaran sesi baharu.
- *   · TAHUN 6 TAMAT, tidak dinaikkan ke tahun 7.
- *
- * Kelas dibawa sebagai nilai AWAL sahaja; pentadbir menyusun semula selepas
- * penstriman.
- */
-/**
- * Baca pendaftaran satu sesi, berkeping-keping sehingga habis.
- *
- * Peraturan keras #1: had lalai Supabase 1,000 pernah memotong 87% data.
- * Sekolah ini ada ~700 murid hari ini, jadi satu permintaan "cukup" —
- * sehingga ia tidak lagi cukup, dan tiada siapa akan perasan.
- */
-async function pendaftaranSesi(tahunSesi: number): Promise<Pendaftaran[]> {
-  const db = klienTulis();
-  const KEPING = 500;
-  const keluar: Pendaftaran[] = [];
-  for (let mula = 0; ; mula += KEPING) {
-    const keping = (await db.minta(
-      // `ulang` DIMASUKKAN: murid yang mengulang tahun sesi ini tetap naik
-      // tahun pada sesi baharu. Tanpanya mereka hilang daripada daftar pada
-      // 1 Januari. Susunan tetap wajib — offset tanpa `order` boleh
-      // bertindih/melangkau baris antara halaman.
-      `pbd_pendaftaran?select=murid_id,tahun,kelas,aliran&tahun_sesi=eq.${tahunSesi}` +
-        `&status=in.(aktif,pindah_masuk,ulang)&order=murid_id.asc&offset=${mula}&limit=${KEPING}`,
-    )) as Pendaftaran[];
-    keluar.push(...keping);
-    if (keping.length < KEPING) return keluar;
-  }
-}
-
-/**
- * LARIAN KERING. Tidak menulis apa-apa.
- *
- * Pengguna meminta sesi percubaan sebelum 1 Januari 2027, dan ini ialah
- * bentuk paling berguna bagi percubaan itu: rancangan penuh atas data
- * sebenar, dipapar, tanpa sebarang tulisan. Boleh dijalankan seberapa kerap
- * yang dimahukan.
- */
-export async function naikTahunKering(
-  dariSesi: number, keSesi: number,
-): Promise<RancanganNaik> {
-  const [lama, sasaran] = await Promise.all([
-    pendaftaranSesi(dariSesi),
-    pendaftaranSesi(keSesi),
-  ]);
-  return rancangNaik(lama, dariSesi, keSesi, sasaran.map((x) => x.murid_id));
-}
-
-/**
- * Jalankan naik tahun.
- *
- * Rancangan dibina semula DI SINI, bukan diterima dari pelayar. Rancangan
- * yang dihantar dari pelayar ialah rancangan yang boleh diubah dalam
- * pelayar — dan "naikkan murid ini ke Tahun 6" bukan sesuatu yang patut
- * boleh ditaip oleh sesiapa.
- */
-export async function naikTahun(
-  dariSesi: number, keSesi: number,
-): Promise<{ dinaikkan: number; tamat: number; dilangkau: number }> {
-  const db = klienTulis();
-  const rancangan = await naikTahunKering(dariSesi, keSesi);
-
-  if (keSesi <= dariSesi) {
-    throw new Error(`Sesi sasaran (${keSesi}) mesti lebih lewat daripada sesi sumber (${dariSesi}).`);
-  }
-
-  for (let i = 0; i < rancangan.naik.length; i += 200) {
-    const muatan = rancangan.naik.slice(i, i + 200).map((x) => ({
-      murid_id: x.murid_id, tahun_sesi: keSesi,
-      tahun: x.ke, kelas: x.kelas, aliran: x.aliran, status: "aktif",
-    }));
-    await db.minta("pbd_pendaftaran?on_conflict=murid_id,tahun_sesi", {
-      method: "POST",
-      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-      body: JSON.stringify(muatan),
-    });
-  }
-
-  // Tahun 6 tamat persekolahan. Statusnya ditukar, BUKAN dipadam — slip
-  // mereka mesti kekal boleh dicetak.
-  //
-  // Ini berlaku SELEPAS kenaikan berjaya. Terbalik, satu kegagalan di
-  // pertengahan meninggalkan Tahun 6 ditanda tamat sementara Tahun 1–5
-  // masih di sesi lama — keadaan yang tiada siapa tahu cara membetulkan.
-  for (let i = 0; i < rancangan.tamat.length; i += 100) {
-    const senarai = rancangan.tamat.slice(i, i + 100).join(",");
-    if (!senarai) continue;
-    await db.minta(`pbd_murid?id=in.(${senarai})`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "tamat" }),
-    });
-  }
-
-  return {
-    dinaikkan: rancangan.naik.length,
-    tamat: rancangan.tamat.length,
-    dilangkau: rancangan.sudahAda.length,
-  };
-}
-
-/**
- * PATAH BALIK selepas naik tahun.
- *
- * Pengguna menguji naik tahun pada September 2026 dan bertanya perkara yang
- * betul: "macam mana saya nak patah balik ke belakang selepas ujian?"
- * Operasi yang tiada jalan pulang bermakna orang takut mengujinya — dan
- * operasi yang tidak pernah diuji ialah operasi yang gagal pada 1 Januari.
- *
- * TIGA PAGAR, kerana ini memadam baris:
- *
- *  1. Hanya pendaftaran yang BOLEH dijejak kembali ke sesi sumber dibuang.
- *     Murid yang didaftarkan terus ke sesi sasaran (masuk pertengahan tahun)
- *     tidak pernah datang dari naik tahun, dan bukan milik operasi ini.
- *
- *  2. Kalau ada NILAI sudah direkod dalam sesi sasaran, ia BERHENTI. Guru
- *     sudah mula mengisi TP; membuang pendaftaran mereka meninggalkan markah
- *     tanpa murid, dan itu kerosakan yang tiada butang boleh pulihkan.
- *
- *  3. Status `tamat` Tahun 6 dipulihkan kepada `aktif` — tetapi hanya bagi
- *     murid yang memang Tahun 6 dalam sesi sumber.
- */
-export async function undoNaikTahun(
-  dariSesi: number, keSesi: number,
-): Promise<{ dibuang: number; dipulih: number }> {
-  const db = klienTulis();
-
-  // DIKERJAKAN DARI SISI SASARAN, bukan sisi sumber.
-  //
-  // Versi pertama menuntut sesi SUMBER mempunyai pendaftaran, dan berhenti
-  // dengan "Sesi 2026 tiada pendaftaran, jadi tiada apa yang boleh
-  // dipatahkan balik" — tepat ketika pengguna paling perlukan jalan pulang.
-  // Itu soalan yang salah: yang perlu dibuang ialah apa yang ada dalam sesi
-  // SASARAN, dan sesi sasaran itu wujud tanpa mengira keadaan sumbernya.
-  const asal = await pendaftaranSesi(dariSesi);
-  const dariSini = new Set(asal.map((x) => x.murid_id));
-
-  // Berhalaman: satu permintaan dihadkan 1,000 baris oleh Supabase —
-  // dengan ±2,250 murid, patah balik dahulu hanya membuang 1,000.
-  const sasaran = await bacaSemua<{ id: string; murid_id: string }>(
-    `pbd_pendaftaran?select=id,murid_id&tahun_sesi=eq.${keSesi}&order=id.asc`,
-  );
-
-  // Bila sumber masih ada pendaftarannya, hanya murid yang BOLEH DIJEJAK
-  // kembali ke sana dibuang — murid yang didaftarkan terus ke sesi sasaran
-  // tidak pernah datang dari naik tahun. Bila sumber sudah kosong, tiada
-  // jejak untuk diikuti, dan seluruh sesi sasaran ialah hasil naik tahun.
-  const calon = dariSini.size > 0
-    ? sasaran.filter((x) => dariSini.has(x.murid_id))
-    : sasaran;
-  if (calon.length === 0) return { dibuang: 0, dipulih: 0 };
-
-  // PAGAR 2. Nilai dalam sesi sasaran bermakna kerja sebenar sudah bermula.
-  // SEMUA calon disemak (berkeping 150), bukan 500 pertama sahaja.
-  let ada = false;
-  for (let i = 0; i < calon.length && !ada; i += 150) {
-    const r = (await db.minta(
-      `pbd_nilai?select=subjek&pendaftaran_id=in.(${calon.slice(i, i + 150).map((x) => x.id).join(",")})&limit=1`,
-    )) as { subjek: string }[];
-    ada = r.length > 0;
-  }
-  if (ada) {
-    throw new Error(
-      `Sesi ${keSesi} sudah mengandungi nilai PBD yang diisi guru. ` +
-        "Patah balik dihentikan — membuang pendaftaran akan meninggalkan markah tanpa murid.",
-    );
-  }
-
-  for (let i = 0; i < calon.length; i += 100) {
-    const senarai = calon.slice(i, i + 100).map((x) => x.id).join(",");
-    if (!senarai) continue;
-    await db.minta(`pbd_pendaftaran?id=in.(${senarai})`, {
-      method: "DELETE",
-      headers: { Prefer: "return=minimal" },
-    });
-  }
-
-  // PAGAR 3. Tahun 6 dikembalikan kepada aktif.
-  //
-  // Bila sesi sumber sudah kosong, senarai Tahun 6 tidak dapat dibina
-  // daripadanya — maka SEMUA murid bertanda `tamat` dipulihkan. Itu betul
-  // dalam konteks ini: satu-satunya perkara yang menandakan murid `tamat`
-  // ialah naik tahun yang sedang dipatahkan balik.
-  const tamat = asal.length > 0
-    ? asal.filter((x) => x.tahun === 6).map((x) => x.murid_id)
-    : (await bacaSemua<{ id: string }>("pbd_murid?select=id&status=eq.tamat&order=id.asc"))
-        .map((x) => x.id);
-  for (let i = 0; i < tamat.length; i += 100) {
-    const senarai = tamat.slice(i, i + 100).join(",");
-    if (!senarai) continue;
-    await db.minta(`pbd_murid?id=in.(${senarai})&status=eq.tamat`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "aktif" }),
-    });
-  }
-
-  return { dibuang: calon.length, dipulih: tamat.length };
-}
-
-/** Buang satu sesi yang kosong — selepas patah balik, sesi itu tiada gunanya. */
-export async function padamSesi(tahunSesi: number): Promise<void> {
-  const db = klienTulis();
-  const ada = await pendaftaranSesi(tahunSesi);
-  if (ada.length > 0) {
-    throw new Error(
-      `Sesi ${tahunSesi} masih ada ${ada.length} pendaftaran. Patah balik dahulu.`,
-    );
-  }
-  await db.minta(`pbd_sesi?tahun_sesi=eq.${tahunSesi}`, {
-    method: "DELETE",
-    headers: { Prefer: "return=minimal" },
-  });
-}
-
-export async function tetapSesi(tahunSesi: number, status: "aktif" | "tutup"): Promise<void> {
-  const db = klienTulis();
-  await db.minta("pbd_sesi?on_conflict=tahun_sesi", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ tahun_sesi: tahunSesi, status }),
   });
 }
