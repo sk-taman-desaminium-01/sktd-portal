@@ -71,6 +71,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        // Terus ke alamat rasmi: dahulu / → /portal → sktd.edu.my/portal, dua
+        // lencongan dan satu sambungan terbuang (diukur 1 Jan 2027). Worker
+        // hanya memproksikan /portal*, jadi "/" di sini tidak boleh berpusing.
+        source: "/",
+        has: [{ type: "host", value: "portal.sktd.edu.my" }],
+        destination: "https://sktd.edu.my/portal",
+        basePath: false,
+        permanent: false,
+      },
+      {
         // `portal.sktd.edu.my/` kosong selepas basePath ditetapkan. Tanpa
         // lencongan ini, sesiapa yang menanda buku subdomain itu mendapat 404.
         // `basePath: false` menghalang Next daripada menambah awalan dua kali.
