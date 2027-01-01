@@ -10,6 +10,7 @@ import { jalankanNaik, patahBalik, bacaRancangan, type Minta } from "../src/lib/
 import { pasanganGuruKelas, ialahSeksyenGuruKelas } from "../src/data/guru-kelas-buku.ts";
 import { kesanJenis } from "../src/data/seksyen-pengurusan.ts";
 import { semuaKelas } from "../src/data/kelas.ts";
+import { palingHampir, samaOrang } from "../src/data/padan-nama.ts";
 import { rancangNaik, gerakKelas, type Pendaftaran } from "../src/data/naik-tahun.ts";
 
 let lulus = 0;
@@ -215,6 +216,13 @@ sama("buku 2027: tahun yang hilang dikenal semula", pasanganGuruKelas([
 ["1 DEDIKASI=AMINAH", "PPKI SUNFLOWER=BUNGA", "2 DEDIKASI=FATIMAH", "2 AMANAH=ZAINAB", "3 DEDIKASI=HALIM"]);
 sama("tajuk 2027 dikenali", kesanJenis("SENARAI NAMA GURU KELAS 2027")?.kod, "gurukelas");
 uji("seksyen tersimpan lama ditemui melalui tajuk", ialahSeksyenGuruKelas({ kod: "guru", tajuk: "SENARAI NAMA GURU KELAS 2027" }));
+
+/* Padanan nama: ruang dan gelaran haji bukan perbezaan; "BINTI MOHD" bukan persamaan. */
+uji("ruang dalam nama", samaOrang("MOHAMMAD CONTOHUDDIN BIN ADAM", "MOHAMMAD CONTOH UDDIN BIN ADAM KPM-Guru"));
+uji("gelaran HJ", samaOrang("NOOR CONTOH BINTI MOHD UJIAN", "NOOR CONTOH BT HJ MOHD UJIAN KPM-Guru"));
+uji("orang berbeza kekal berbeza", !samaOrang("NOR CONTOH BINTI ALI", "NOR CONTOH BINTI UJIAN"));
+sama("nama biasa bukan cadangan", palingHampir("NURIN SATU BINTI MOHD RIZAL", ["MUHAMMAD DUA BIN MUHAMMAD"]), null);
+sama("salah satu huruf masih dicadangkan", palingHampir("MUHAMMAD AISY CONTOHI BIN UJIAN", ["MUHAMMAD ASY CONTOHI BIN UJIAN"]), "MUHAMMAD ASY CONTOHI BIN UJIAN");
 
 console.log(`\n${lulus} lulus, ${gagal.length} gagal`);
 for (const g of gagal) console.log(`  ✗ ${g}`);

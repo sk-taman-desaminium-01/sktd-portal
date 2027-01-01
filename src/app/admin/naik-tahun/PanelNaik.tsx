@@ -14,6 +14,9 @@ export default function PanelNaik({ k }: { k: KeadaanNaik }) {
   const [sibuk, setSibuk] = useState(false);
   const [hasil, setHasil] = useState<HasilNaik | null>(null);
 
+  const tiadaAkaun = k.perluSemak.filter((p) => !p.hampir);
+  const lainEjaan = k.perluSemak.filter((p) => p.hampir);
+
   async function jalan(tindakan: () => Promise<HasilNaik>) {
     setSibuk(true);
     try {
@@ -92,20 +95,34 @@ export default function PanelNaik({ k }: { k: KeadaanNaik }) {
       )}
 
       {k.keadaan !== "tunggu" && k.perluSemak.length > 0 && (
-        <section className="rounded-xl border border-[#e9d9ae] bg-[#fdf9f0] p-5">
-          <h2 className="font-bold text-[#7a5a12]">{k.perluSemak.length} guru kelas perlu dipilih sendiri</h2>
-          <p className="mt-1 text-sm text-[#7a5a12]">Nama dalam buku tidak sepadan dengan nama dalam portal.</p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {k.perluSemak.map((p) => (
-              <li key={p.kelas}>
-                <b>{p.kelas}</b>: {p.namaBuku}
-                {p.hampir && <span className="block text-slate-600">Mungkin: {p.hampir}</span>}
-              </li>
-            ))}
-          </ul>
+        <section className="rounded-xl border border-[#e9d9ae] bg-[#fdf9f0] p-5 text-sm">
+          <h2 className="text-base font-bold text-[#7a5a12]">{k.perluSemak.length} kelas belum ada guru kelas dalam portal</h2>
+          {tiadaAkaun.length > 0 && (
+            <>
+              <p className="mt-2">
+                <b>Belum ada akaun portal.</b> Guru ini akan masuk sendiri selepas aksesnya diluluskan.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {tiadaAkaun.map((p) => <li key={p.kelas}><b>{p.kelas}</b>: {p.namaBuku}</li>)}
+              </ul>
+            </>
+          )}
+          {lainEjaan.length > 0 && (
+            <>
+              <p className="mt-4"><b>Ejaan nama berbeza.</b> Pilih guru selepas naik tahun.</p>
+              <ul className="mt-2 space-y-2">
+                {lainEjaan.map((p) => (
+                  <li key={p.kelas}>
+                    <b>{p.kelas}</b>: {p.namaBuku}
+                    <span className="block text-slate-600">Dalam portal: {p.hampir}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {k.keadaan === "siap" && (
             <Link href="/admin/guru-kelas"
-              className="mt-4 inline-block rounded-lg border border-navy-700 bg-white px-4 py-3 font-semibold">
+              className="mt-4 inline-block rounded-lg border border-navy-700 bg-white px-4 py-3 text-base font-semibold">
               Pilih guru kelas
             </Link>
           )}

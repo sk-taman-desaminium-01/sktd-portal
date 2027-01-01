@@ -31,7 +31,7 @@ import { tokenNama } from "./borang-aktiviti.ts";
 const BUANG = new Set([
   "KPM", "GURU", "KPMGURU", "PPM", "SK", "SKTD",
   "GB", "PK", "PKP", "HEM", "KOKURIKULUM", "PENTADBIRAN",
-  "AH", "CIKGU", "CG", "EN", "PN", "TN", "USTAZ", "USTAZAH",
+  "AH", "HJ", "HJH", "CIKGU", "CG", "EN", "PN", "TN", "USTAZ", "USTAZAH",
 ]);
 
 /** Singkatan yang merujuk nama yang sama. */
@@ -73,12 +73,16 @@ export function samaOrang(a: string, b: string): boolean {
   const x = kataNama(a);
   const y = kataNama(b);
   if (x.length === 0 || y.length === 0) return false;
-  if (x.join(" ") === y.join(" ")) return true;
+  // Ruang diabaikan: "SAFI UDDIN" dan "SAFIUDDIN" mempunyai huruf yang sama tepat.
+  if (x.join("") === y.join("")) return true;
 
   const [pendek, panjang] = x.length <= y.length ? [x, y] : [y, x];
   if (pendek.length < 3) return false;
   return pendek.every((t, i) => panjang[i] === t);
 }
+
+/** Terlalu biasa untuk membezakan orang: berkongsi "BINTI MUHAMMAD" bukan petunjuk. */
+const BIASA = new Set(["BIN", "AL", "AP", "MUHAMMAD", "NUR", "NURUL", "SITI", "ABDUL", "AHMAD", "WAN", "NIK", "TUAN"]);
 
 /**
  * Nama portal yang PALING HAMPIR, untuk ditunjukkan bila tiada padanan.
@@ -91,11 +95,12 @@ export function samaOrang(a: string, b: string): boolean {
  * Ia CADANGAN sahaja — tidak pernah digunakan untuk menetapkan sesiapa.
  */
 export function palingHampir(nama: string, senarai: string[]): string | null {
-  const x = kataNama(nama);
+  const khas = (n: string) => kataNama(n).filter((t) => !BIASA.has(t));
+  const x = khas(nama);
   if (x.length === 0) return null;
   let terbaik: { nama: string; kongsi: number } | null = null;
   for (const calon of senarai) {
-    const y = new Set(kataNama(calon));
+    const y = new Set(khas(calon));
     const kongsi = x.filter((t) => y.has(t)).length;
     if (kongsi >= 2 && (!terbaik || kongsi > terbaik.kongsi)) terbaik = { nama: calon, kongsi };
   }
