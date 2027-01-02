@@ -39,6 +39,9 @@ try {
     // pdf.js (pakej unpdf portal, tanpa worker) untuk Import jadual PDF — dimuat hanya bila guru memilih PDF.
     const pdfjs = join(akar, "node_modules/unpdf/dist/pdfjs.mjs");
     if (existsSync(pdfjs)) cpSync(pdfjs, join(SASARAN[2], "pustaka/pdfjs.mjs"));
+    // Tesseract.js: PDF jadual tanpa huruf ("Microsoft Print to PDF") dibaca sebagai gambar dalam pelayar guru.
+    const ocr = join(akar, "node_modules/tesseract.js/dist/tesseract.esm.min.js");
+    if (existsSync(ocr)) cpSync(ocr, join(SASARAN[2], "pustaka/tesseract.mjs"));
     console.log(`[tarik-erph] eRPH SKTD disalin dari ${src.includes("erph-sktd") && !src.startsWith(tmpdir()) ? src : "GitHub"}.`);
   }
 } catch (e) {
